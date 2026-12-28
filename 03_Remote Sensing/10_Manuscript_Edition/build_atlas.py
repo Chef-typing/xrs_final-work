@@ -5,6 +5,7 @@ from io import BytesIO
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont, ImageOps
+from reportlab import rl_config
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.utils import ImageReader
 from reportlab.pdfbase import pdfmetrics
@@ -18,7 +19,7 @@ originals = {year: source / f'{year}.jpg' for year in range(2000, 2023)}
 printed_years = {**{year: year for year in originals},
                  2001: 2002, 2002: 2003, 2003: 2004, 2004: 2005, 2005: 2006, 2009: 2001}
 with (edition / 'map-year-index.csv').open('w', encoding='utf-8-sig', newline='') as output:
-    writer = csv.writer(output)
+    writer = csv.writer(output, lineterminator='\n')
     writer.writerow(['文件名', '图内年份', '年份核对'])
     for year in originals:
         writer.writerow([f'{year}.jpg', printed_years[year],
@@ -50,6 +51,7 @@ for i, (label, path) in enumerate(panels):
 plate.save(edition / 'figures' / '01-fvc-map-atlas.jpg', quality=92, dpi=(360, 360))
 
 pdfmetrics.registerFont(UnicodeCIDFont('STSong-Light'))
+rl_config.useA85 = 0
 atlas = canvas.Canvas(str(edition / 'Changsha-FVC-Atlas-2000-2022.pdf'), pagesize=A4)
 atlas.setTitle('长沙市年度植被覆盖度分级图集（2000—2022年）')
 atlas.setAuthor('')
