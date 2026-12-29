@@ -33,7 +33,7 @@ updates = {
     4: (
         '城市植被演变兼具市域年际波动与城内斑块分异，不同遥感指标反映对象有别：'
         '融合遥感与街景的季节绿视率（GVI）刻画街道可见绿量[1]，归一化植被指数（NDVI）表征地表光谱绿度，植被覆盖度（FVC）表征冠层垂直投影比例。'
-        '中国766城2000—2022年多指标监测发现城郊绿度梯度与核心区演变不同步[2]，112城研究亦揭示不透水面扩张的直接损失与局地间接绿度增强在老城、新城及郊区间显著分异[3]。'
+        '中国766城2000—2022年多指标监测发现城乡绿度梯度与核心区演变不同步[2]，112城研究亦揭示不透水面扩张的直接损失与局地间接绿度增强在老城、新城及郊区间显著分异[3]。'
         '因此仅看市域均值易掩盖局地退化，须并置考察年际序列与像元趋势。'
     ),
     5: (
@@ -94,7 +94,7 @@ updates = {
         '其次，可能机制涉及光谱与参数差异：高覆盖区NDVI易饱和[7]，湿润区裸土纯像元稀缺易致分位数端元扰动[9]，端元逐年浮动或QA筛选、合成及掩膜跨期不一[10]均可致两序列脱钩；现有资料尚不能定量拆分各因素贡献。'
     ),
     44: (
-        '外部对照中，中国766城2000—2022年监测揭示城郊绿度梯度与核心区演变并不同步[2]，112城研究发现直接损失与间接绿度增强在老城、新城及郊区并存[3]；'
+        '外部对照中，中国766城2000—2022年监测揭示城乡绿度梯度与核心区演变并不同步[2]，112城研究发现直接损失与间接绿度增强在老城、新城及郊区并存[3]；'
         '湖南2000—2022年Landsat研究亦报道长株潭以中高覆盖和持续改善（63.9%）为主且面临城市化压力[12]。'
         '此类跨区域、跨传感器结果仅作对照而非长沙验证；仅凭图面格局亦不可归因于建设、人口、气候或管理。'
     ),
@@ -197,7 +197,7 @@ references = [
         'https://doi.org/10.1007/s10980-025-02193-y',
     ),
     (
-        'SOTOMAYOR L N, LUCIEER A, TURNER D, et al. From 2D labels to 3D structure: Scalable label transfer and benchmarking of 3D vegetation models in rangeland ecosystems[J/OL]. ISPRS Open Journal of Photogrammetry and Remote Sensing, 2027, 23: 100169(2026-12-15)[2026-12-29].',
+        'SOTOMAYOR L N, LUCIEER A, TURNER D, et al. From 2D labels to 3D structure: Scalable label transfer and benchmarking of 3D vegetation models in rangeland ecosystems[J/OL]. ISPRS Open Journal of Photogrammetry and Remote Sensing, 2027, 23: 100169[2026-12-29].',
         'https://doi.org/10.1016/j.ophoto.2026.100169',
     ),
 ]
