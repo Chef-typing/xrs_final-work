@@ -1,0 +1,13 @@
+# 本地 Python 虚拟环境与缓存
+.venv/
+__pycache__/
+*.pyc
+.DS_Store
+
+# 排除超过 GitHub 100 MB 单文件上限的原始数据与栅格文件（本地完整保留）
+01_原始资料/flood/allpixel.csv
+01_原始资料/flood/ANN_naive.asc
+01_原始资料/flood/ANN_pbl.asc
+03_实验结果数据/*.asc
+03_实验结果数据/*.npy
+03_实验结果数据/*.npz
