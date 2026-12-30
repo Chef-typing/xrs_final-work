@@ -1,0 +1,23 @@
+=== Official Cloud MATLAB Execution ===
+MATLAB Version: 25.2.0.3360999 (R2025b) Update 7
+Timestamp: 2026-12-30 13:10:20
+Toolboxes:
+  - Deep Learning Toolbox 25.2 (R2025b)
+  - Image Processing Toolbox 25.2 (R2025b)
+  - MATLAB 25.2 (R2025b)
+  - Statistics and Machine Learning Toolbox 25.2 (R2025b)
+
+--- Running ann_naive.m ---
+default threshold F-r-p: 0.54827, 0.37063, 1.0529
+best threshold F-r-p: 0.79021, 0.79021, 0.79021
+ann_naive.m elapsed: 87.33 s
+Captured 3 figures from ann_naive.m
+
+--- Running ann_pbl.m ---
+default threshold F-r-p: 0.77327, 0.70629, 0.85428
+best threshold F-r-p: 0.7972, 0.7972, 0.7972
+ann_pbl.m elapsed: 86.60 s
+PBL calibration constant c = 0.561030
+Captured 3 figures from ann_pbl.m
+
+=== ALL MATLAB R2025b RUNS COMPLETED SUCCESSFULLY ===

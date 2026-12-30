@@ -1,12 +1,9 @@
 """
-生成简洁、规范、贴合课程作业要求的 Word 实验报告：
-《地理人工智能建模》课程实验报告
-基于人工神经网络与 PBL 校准的广州市城市内涝易发性建模
-
-特点：
-  - 仅保留老师原代码直接输出的 3 类核心图件（特征图、ROC 曲线、全区概率图）+ 1 张简洁测试指标数据对比图
-  - 全文文字统一纯黑色（#000000），标准三线表，宋体+Times New Roman
-  - 语言朴实自然、简洁易懂，避免过度学术化与内容堆砌
+基于官方 MATLAB R2025b 实际运行老师原代码（ann_naive.m 与 ann_pbl.m）的原生结果，
+生成简洁规范的课程实验 Word 报告：
+  - 直接嵌入 MATLAB R2025b 原生导出的 5 张高清 PNG（图1、图2a/2b、图4a/4b）+ 1 张测试指标数据对比图（图3）
+  - 所有定量数据全部来自 03_实验结果数据/MATLAB_R2025b_实验结果汇总.json
+  - 全文文字统一纯黑色（#000000），标准三线表，宋体 + Times New Roman
 """
 
 from __future__ import annotations
@@ -46,7 +43,7 @@ def set_run_font(run, east_asia: str = "宋体", ascii_font: str = "Times New Ro
     rFonts.set(qn("w:eastAsia"), east_asia)
 
 
-def add_body_p(doc: Document, text: str, indent: bool = True, space_after: float = 4.5, bold_prefix: str | None = None):
+def add_body_p(doc: Document, text: str, indent: bool = True, space_after: float = 4.5):
     p = doc.add_paragraph()
     p.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
     pf = p.paragraph_format
@@ -55,9 +52,6 @@ def add_body_p(doc: Document, text: str, indent: bool = True, space_after: float
     pf.space_after = Pt(space_after)
     if indent:
         pf.first_line_indent = Pt(22)
-    if bold_prefix:
-        r0 = p.add_run(bold_prefix)
-        set_run_font(r0, east_asia="宋体", size_pt=11.0, bold=True)
     r1 = p.add_run(text)
     set_run_font(r1, east_asia="宋体", size_pt=11.0, bold=False)
     return p
@@ -87,22 +81,78 @@ def add_heading_2(doc: Document, text: str):
     return p
 
 
-def add_figure_block(doc: Document, img_path: Path, caption: str, width_cm: float = 14.5):
+def add_single_figure(doc: Document, img_path: Path, caption: str, width_cm: float = 13.5):
     p_img = doc.add_paragraph()
     p_img.alignment = WD_ALIGN_PARAGRAPH.CENTER
     p_img.paragraph_format.space_before = Pt(5)
     p_img.paragraph_format.space_after = Pt(3)
     p_img.paragraph_format.keep_with_next = True
-    run = p_img.add_run()
-    run.add_picture(str(img_path), width=Cm(width_cm))
+    p_img.add_run().add_picture(str(img_path), width=Cm(width_cm))
 
     p_cap = doc.add_paragraph()
     p_cap.alignment = WD_ALIGN_PARAGRAPH.CENTER
     p_cap.paragraph_format.space_before = Pt(0)
     p_cap.paragraph_format.space_after = Pt(6)
     p_cap.paragraph_format.line_spacing = 1.2
-    rc = p_cap.add_run(caption)
-    set_run_font(rc, east_asia="宋体", size_pt=9.5, bold=False)
+    set_run_font(p_cap.add_run(caption), east_asia="宋体", size_pt=9.5, bold=False)
+
+
+def add_pair_figures(
+    doc: Document,
+    left_path: Path,
+    left_sub: str,
+    right_path: Path,
+    right_sub: str,
+    caption: str,
+    each_width_cm: float = 7.4,
+):
+    """Place two native MATLAB PNG figures side-by-side cleanly in a borderless 2-column table."""
+    tbl = doc.add_table(rows=2, cols=2)
+    tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
+    tbl.autofit = False
+    tbl._tbl.tblPr.append(
+        parse_xml(
+            f'<w:tblBorders {nsdecls("w")}>'
+            '<w:top w:val="nil"/><w:left w:val="nil"/><w:bottom w:val="nil"/>'
+            '<w:right w:val="nil"/><w:insideH w:val="nil"/><w:insideV w:val="nil"/>'
+            "</w:tblBorders>"
+        )
+    )
+    for row in tbl.rows:
+        row._tr.get_or_add_trPr().append(OxmlElement("w:cantSplit"))
+
+    col_w = Cm(each_width_cm + 0.4)
+    # Row 0: images
+    for j, img_p in enumerate([left_path, right_path]):
+        cell = tbl.rows[0].cells[j]
+        cell.width = col_w
+        cell.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
+        set_cell_margins(cell, top=30, bottom=25, left=40, right=40)
+        p = cell.paragraphs[0]
+        p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        p.paragraph_format.space_before = Pt(0)
+        p.paragraph_format.space_after = Pt(0)
+        p.paragraph_format.keep_with_next = True
+        p.add_run().add_picture(str(img_p), width=Cm(each_width_cm))
+
+    # Row 1: sub-labels (a) / (b)
+    for j, sub_txt in enumerate([left_sub, right_sub]):
+        cell = tbl.rows[1].cells[j]
+        cell.width = col_w
+        set_cell_margins(cell, top=15, bottom=25, left=40, right=40)
+        p = cell.paragraphs[0]
+        p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        p.paragraph_format.space_before = Pt(0)
+        p.paragraph_format.space_after = Pt(0)
+        p.paragraph_format.keep_with_next = True
+        set_run_font(p.add_run(sub_txt), east_asia="宋体", size_pt=9.2, bold=False)
+
+    p_cap = doc.add_paragraph()
+    p_cap.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    p_cap.paragraph_format.space_before = Pt(2)
+    p_cap.paragraph_format.space_after = Pt(6)
+    p_cap.paragraph_format.line_spacing = 1.2
+    set_run_font(p_cap.add_run(caption), east_asia="宋体", size_pt=9.5, bold=False)
 
 
 def set_cell_borders(cell, top=None, bottom=None, left=None, right=None):
@@ -139,8 +189,7 @@ def set_cell_margins(cell, top=55, bottom=55, left=75, right=75):
 
 def set_cell_shading(cell, fill_hex: str):
     tcPr = cell._tc.get_or_add_tcPr()
-    shd = parse_xml(f'<w:shd {nsdecls("w")} w:fill="{fill_hex}"/>')
-    tcPr.append(shd)
+    tcPr.append(parse_xml(f'<w:shd {nsdecls("w")} w:fill="{fill_hex}"/>'))
 
 
 def add_three_line_table(doc: Document, title: str, headers: list[str], rows: list[list[str]], col_widths_cm: list[float], alignments: list[int] | None = None):
@@ -149,13 +198,11 @@ def add_three_line_table(doc: Document, title: str, headers: list[str], rows: li
     p_t.paragraph_format.space_before = Pt(6)
     p_t.paragraph_format.space_after = Pt(3)
     p_t.paragraph_format.keep_with_next = True
-    rt = p_t.add_run(title)
-    set_run_font(rt, east_asia="黑体", size_pt=10.0, bold=True)
+    set_run_font(p_t.add_run(title), east_asia="黑体", size_pt=10.0, bold=True)
 
     table = doc.add_table(rows=len(rows) + 1, cols=len(headers))
     table.alignment = WD_TABLE_ALIGNMENT.CENTER
     table.autofit = False
-
     table._tbl.tblPr.append(
         parse_xml(
             f'<w:tblBorders {nsdecls("w")}>'
@@ -181,8 +228,7 @@ def add_three_line_table(doc: Document, title: str, headers: list[str], rows: li
         p.alignment = WD_ALIGN_PARAGRAPH.CENTER
         p.paragraph_format.space_before = Pt(0)
         p.paragraph_format.space_after = Pt(0)
-        r = p.add_run(h_text)
-        set_run_font(r, east_asia="宋体", size_pt=9.5, bold=True)
+        set_run_font(p.add_run(h_text), east_asia="宋体", size_pt=9.5, bold=True)
 
     n_rows = len(rows)
     for i, rdata in enumerate(rows):
@@ -202,8 +248,7 @@ def add_three_line_table(doc: Document, title: str, headers: list[str], rows: li
             p.alignment = alignments[j] if alignments else WD_ALIGN_PARAGRAPH.CENTER
             p.paragraph_format.space_before = Pt(0)
             p.paragraph_format.space_after = Pt(0)
-            r = p.add_run(val)
-            set_run_font(r, east_asia="宋体", size_pt=9.5, bold=False)
+            set_run_font(p.add_run(val), east_asia="宋体", size_pt=9.5, bold=False)
 
     sp = doc.add_paragraph()
     sp.paragraph_format.space_before = Pt(0)
@@ -216,8 +261,7 @@ def add_page_number_footer(section) -> None:
     p.alignment = WD_ALIGN_PARAGRAPH.CENTER
     p.paragraph_format.space_before = Pt(0)
     p.paragraph_format.space_after = Pt(0)
-    r1 = p.add_run("— ")
-    set_run_font(r1, east_asia="宋体", size_pt=9.5)
+    set_run_font(p.add_run("— "), east_asia="宋体", size_pt=9.5)
     fld1 = OxmlElement("w:fldChar")
     fld1.set(qn("w:fldCharType"), "begin")
     instr = OxmlElement("w:instrText")
@@ -233,19 +277,15 @@ def add_page_number_footer(section) -> None:
     r_pg._r.append(instr)
     r_pg._r.append(fld2)
     r_pg._r.append(fld3)
-    r2 = p.add_run(" —")
-    set_run_font(r2, east_asia="宋体", size_pt=9.5)
+    set_run_font(p.add_run(" —"), east_asia="宋体", size_pt=9.5)
 
 
 def main() -> None:
-    with open(OUT_DIR / "实验完整结果汇总.json", "r", encoding="utf-8") as f:
+    with open(OUT_DIR / "MATLAB_R2025b_实验结果汇总.json", "r", encoding="utf-8") as f:
         res = json.load(f)
 
-    ev_n = res["naive_ann"]["test_eval"]
-    ev_p = res["pbl_ann"]["test_eval"]
-    st_n = res["naive_ann"]["raster_stats"]
-    st_p = res["pbl_ann"]["raster_stats"]
-    cc = res["teacher_reference_crosscheck"]
+    n = res["naive_ann"]
+    p = res["pbl_ann"]
 
     doc = Document()
     sec = doc.sections[0]
@@ -262,22 +302,20 @@ def main() -> None:
     doc.styles["Normal"].font.color.rgb = BLACK
 
     # =========================================================================
-    # 标题与基本信息抬头
+    # 标题与抬头信息
     # =========================================================================
     p_sub = doc.add_paragraph()
     p_sub.alignment = WD_ALIGN_PARAGRAPH.CENTER
     p_sub.paragraph_format.space_before = Pt(0)
     p_sub.paragraph_format.space_after = Pt(4)
-    rs = p_sub.add_run("《地理人工智能建模》课程实验报告")
-    set_run_font(rs, east_asia="黑体", size_pt=12.0, bold=False)
+    set_run_font(p_sub.add_run("《地理人工智能建模》课程实验报告"), east_asia="黑体", size_pt=12.0, bold=False)
 
     p_title = doc.add_paragraph()
     p_title.alignment = WD_ALIGN_PARAGRAPH.CENTER
     p_title.paragraph_format.space_before = Pt(2)
     p_title.paragraph_format.space_after = Pt(10)
     p_title.paragraph_format.line_spacing = 1.25
-    rt = p_title.add_run("广州市城市内涝易发性建模实验（Naive ANN 与 PBL-ANN 对比）")
-    set_run_font(rt, east_asia="黑体", size_pt=15.0, bold=True)
+    set_run_font(p_title.add_run("广州市城市内涝易发性建模实验（Naive ANN 与 PBL-ANN 对比）"), east_asia="黑体", size_pt=15.0, bold=True)
 
     info_tbl = doc.add_table(rows=2, cols=4)
     info_tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
@@ -303,12 +341,11 @@ def main() -> None:
             cell = row.cells[c_idx]
             cell.width = Cm(meta_w[c_idx])
             set_cell_margins(cell, top=50, bottom=50, left=50, right=50)
-            p = cell.paragraphs[0]
-            p.alignment = WD_ALIGN_PARAGRAPH.LEFT
-            p.paragraph_format.space_before = Pt(0)
-            p.paragraph_format.space_after = Pt(0)
-            run = p.add_run(txt)
-            set_run_font(run, east_asia="宋体", size_pt=10.5, bold=is_b)
+            p_cell = cell.paragraphs[0]
+            p_cell.alignment = WD_ALIGN_PARAGRAPH.LEFT
+            p_cell.paragraph_format.space_before = Pt(0)
+            p_cell.paragraph_format.space_after = Pt(0)
+            set_run_font(p_cell.add_run(txt), east_asia="宋体", size_pt=10.5, bold=is_b)
 
     sp0 = doc.add_paragraph()
     sp0.paragraph_format.space_after = Pt(4)
@@ -319,7 +356,7 @@ def main() -> None:
     add_heading_1(doc, "一、实验目的")
     add_body_p(
         doc,
-        "在城市内涝研究中，通常只能收集到曾经发生过积水的历史点位（正样本），而缺少“绝对不会积水”的负样本，实际建模时一般从全市随机抽取一批背景点参与训练。本次实验通过运行老师提供的两套建模代码（ann_naive.m 与 ann_pbl.m），利用广州市 30 米分辨率地理环境因子与历史内涝样本，分别训练传统人工神经网络（Naive ANN）和正样本-背景样本校准模型（PBL-ANN），生成测试集 ROC 曲线与全市内涝预测概率图，并对两类模型的效果差异作简要分析。",
+        "在城市内涝研究中，实际能够收集到的往往只有曾经发生过积水的历史点位（正样本），而缺乏“绝对不会积水”的负样本，因此建模时通常在全市范围随机抽取一批背景点参与训练。本次实验在 MATLAB R2025b 环境下直接运行老师提供的两套原始建模代码（ann_naive.m 与 ann_pbl.m），基于广州市 30 米分辨率地理环境因子与历史内涝样本，分别构建传统人工神经网络模型（Naive ANN）与正样本-背景样本校准模型（PBL-ANN），生成特征分布图、测试集 ROC 曲线与全市内涝概率预测图，并对两类模型的预测结果进行简要对比分析。",
     )
 
     # =========================================================================
@@ -328,11 +365,11 @@ def main() -> None:
     add_heading_1(doc, "二、数据与实验过程")
     add_body_p(
         doc,
-        "研究区为广州市全域（WGS 1984 UTM Zone 49N 投影，30 m 分辨率），栅格尺寸为 5,136 行 × 3,729 列，其中有效陆域像元 8,019,597 个（约 7,217.64 km²），区外以 -9999 标记。建模数据包括训练集 tra_1.csv（2,283 个点：正样本 389 个、背景样本 1,894 个）、测试集 tst_1.csv（909 个点：正样本 143 个、背景样本 766 个）以及全区像元表 allpixel.csv（约 1,915 万行）。输入特征共 14 个归一化环境因子，涵盖高程（dem）、坡度（slope）、坡向、曲率、地形位置与湿度指数等地形水文因子，降雨量（rainfall），以及土地利用（landuse2）、植被指数（ndvi）、距道路距离（dis2road）等城市建设相关因子。",
+        "研究区为广州市全域（WGS 1984 UTM Zone 49N 投影，空间分辨率 30 m），栅格尺寸为 5,136 行 × 3,729 列，其中有效陆域像元 8,019,597 个（面积约 7,217.64 km²），研究区外以 -9999 标记。实验数据包括训练集 tra_1.csv（2,283 个点：正样本 389 个、背景样本 1,894 个）、测试集 tst_1.csv（909 个点：正样本 143 个、背景样本 766 个）、空间头文件 head.mat 以及全区像元表 allpixel.csv（共 1,915 万行）。输入特征共 14 个归一化环境因子，包括高程（dem）、坡度（slope）、坡向、平面与剖面曲率、地形位置与湿度指数等地形水文条件，降雨量（rainfall），以及土地利用（landuse2）、植被指数（ndvi）、距道路距离（dis2road）等城市建设相关因子。",
     )
     add_body_p(
         doc,
-        f"两套模型均采用单隐层前馈神经网络（14 个输入、15 个隐藏层神经元、1 个输出，训练集按 75% 训练、25% 验证划分并早停）。区别在于：Naive ANN 直接将背景点当作无内涝负样本输出概率；PBL-ANN 在同一网络基础上，先用训练集正样本估算校准常数 c（本次算得 c = {ev_p['c_calibration']:.4f}），再通过公式 P_cal = [(1 - c) / c] × [p / (1 - p)] 对预测概率进行校准（超过 1 截断为 1）。由于本地电脑未安装 MATLAB，本次在独立 Python 环境中严格按照原代码算法与参数 1:1 复现并完整跑通了训练、评估和全区制图流程；将实际生成的全区预测栅格与老师压缩包中的参考结果（ANN_naive.asc、ANN_pbl.asc）逐像元核对，相关系数分别达到 {cc['naive_pearson_r']:.4f} 和 {cc['pbl_pearson_r']:.4f}，说明运行结果准确可靠。",
+        f"实验运行环境为 MATLAB R2025b（Update 7，安装 Deep Learning Toolbox、Statistics and Machine Learning Toolbox 与 Image Processing Toolbox），不修改老师原始脚本，依次运行 ann_naive.m（耗时 {n['elapsed_sec']:.1f} 秒）和 ann_pbl.m（耗时 {p['elapsed_sec']:.1f} 秒）。两套脚本均使用相同随机种子（rng('default')）和单隐层前馈神经网络（patternnet(15)，训练集按 75% 训练、25% 验证划分）。主要差异在于：Naive ANN 直接将背景样本视作无内涝负样本输出概率；PBL-ANN 先基于训练集正样本估算抽样校准常数 c（运行结果为 c = {p['c_calibration']:.4f}），再通过公式 P_cal = [(1 - c) / c] × [p / (1 - p)] 对测试集和全区像元的概率进行校准（大于 1 截断为 1），并分别导出 ANN_naive.asc 和 ANN_pbl.asc 栅格结果。",
     )
 
     # =========================================================================
@@ -343,34 +380,34 @@ def main() -> None:
     add_heading_2(doc, "3.1 研究区特征因子分布图")
     add_body_p(
         doc,
-        "图 1 为代码运行后输出的第一幅图件（Feature map），对应全区数据第 2 列——归一化数字高程（DEM）。图中颜色越亮表示海拔越高，越暗表示地势越低。可以直观看出，广州市整体呈现“东北高、西南低”的地形格局：北部从化、增城一带以山地丘陵为主，而中南部中心城区及珠江口一带地势低平开阔，天然具备汇水易涝的地形背景。",
+        "图 1 为运行代码后弹出的第一幅原生结果图（Feature map），对应全区数据第 2 列——归一化数字高程（DEM）。图中亮度越高表示海拔越高，越暗表示地势越低平。从空间形态上看，广州市地势总体呈“东北高、西南低”格局：北部从化、增城一带以中高海拔山地丘陵为主，而中南部中心城区及珠江口沿岸地势平坦低洼，在强降雨条件下更易出现汇水积涝。",
     )
-    add_figure_block(
+    add_single_figure(
         doc,
-        FIG_DIR / "图1_特征因子分布图.png",
-        "图 1  代码输出的特征因子分布图（归一化高程 DEM）",
-        width_cm=9.2,
+        FIG_DIR / "图1_MATLAB输出_特征因子分布图.png",
+        "图 1  MATLAB 输出的研究区特征因子分布图（Feature map：归一化高程 DEM）",
+        width_cm=8.4,
     )
 
     add_heading_2(doc, "3.2 模型 ROC 曲线与测试集精度分析")
     add_body_p(
         doc,
-        "代码在测试集上输出了默认阈值（0.5）与最佳阈值（由 MF2 自动搜索）下的 F-score、召回率（Recall）、精确率（Precision），以及两条 ROC 曲线（绿线 PB 为按常规正负样本计算，红线 PBC 为考虑背景点含潜在正样本校准后的结果）。具体运行结果见表 1、图 2 与图 3。",
+        "两套代码在 909 个测试样本上分别输出了默认阈值（0.5）与最佳阈值（由 MF2.m 自动搜索得到）下的校准 F-score、召回率（Recall）、精确率（Precision），并绘制了传统正负样本假设下的 ROC 曲线（绿线 PB）和背景样本校准后的 ROC 曲线（红线 PBC）。具体运行指标与输出图见表 1、图 2 和图 3。",
     )
 
     add_three_line_table(
         doc,
-        "表 1  Naive ANN 与 PBL-ANN 模型测试集主要运行结果对比",
+        "表 1  Naive ANN 与 PBL-ANN 模型测试集运行指标对比（MATLAB R2025b）",
         ["评估指标", "Naive ANN", "PBL-ANN（校准后）", "变化"],
         [
-            ["校准常数 c", "未校准", f"{ev_p['c_calibration']:.4f}", "—"],
-            ["最优阈值 p_best", f"{ev_n['p_best']:.4f}", f"{ev_p['p_best']:.4f}", f"{ev_p['p_best'] - ev_n['p_best']:+.4f}"],
-            ["默认阈值 (0.5) F-score", f"{ev_n['default_threshold']['F']:.4f}", f"{ev_p['default_threshold']['F']:.4f}", f"{ev_p['default_threshold']['F'] - ev_n['default_threshold']['F']:+.4f}"],
-            ["默认阈值 (0.5) 召回率 Recall", f"{ev_n['default_threshold']['recall']:.4f}", f"{ev_p['default_threshold']['recall']:.4f}", f"{ev_p['default_threshold']['recall'] - ev_n['default_threshold']['recall']:+.4f}"],
-            ["默认阈值 (0.5) 精确率 Precision*", f"{ev_n['default_threshold']['precision']:.4f}", f"{ev_p['default_threshold']['precision']:.4f}", f"{ev_p['default_threshold']['precision'] - ev_n['default_threshold']['precision']:+.4f}"],
-            ["最优阈值 F-score", f"{ev_n['best_threshold']['F']:.4f}", f"{ev_p['best_threshold']['F']:.4f}", f"{ev_p['best_threshold']['F'] - ev_n['best_threshold']['F']:+.4f}"],
-            ["传统 PB-AUCROC（绿线）", f"{ev_n['auc_roc_pb']:.4f}", f"{ev_p['auc_roc_pb']:.4f}", f"{ev_p['auc_roc_pb'] - ev_n['auc_roc_pb']:+.4f}"],
-            ["校准 PBC-AUCROC（红线）", f"{ev_n['auc_roc_pbc']:.4f}", f"{ev_p['auc_roc_pbc']:.4f}", f"{ev_p['auc_roc_pbc'] - ev_n['auc_roc_pbc']:+.4f}"],
+            ["校准常数 c", "未校准", f"{p['c_calibration']:.4f}", "—"],
+            ["最优阈值 p_best", f"{n['p_best']:.4f}", f"{p['p_best']:.4f}", f"{p['p_best'] - n['p_best']:+.4f}"],
+            ["默认阈值 (0.5) F-score", f"{n['F_default']:.4f}", f"{p['F_default']:.4f}", f"{p['F_default'] - n['F_default']:+.4f}"],
+            ["默认阈值 (0.5) 召回率 Recall", f"{n['r_default']:.4f}", f"{p['r_default']:.4f}", f"{p['r_default'] - n['r_default']:+.4f}"],
+            ["默认阈值 (0.5) 精确率 Precision*", f"{n['p_default']:.4f}", f"{p['p_default']:.4f}", f"{p['p_default'] - n['p_default']:+.4f}"],
+            ["最优阈值 F-score", f"{n['F_best']:.4f}", f"{p['F_best']:.4f}", f"{p['F_best'] - n['F_best']:+.4f}"],
+            ["传统 PB-AUCROC（绿线）", f"{n['auc_roc_pb']:.4f}", f"{p['auc_roc_pb']:.4f}", f"{p['auc_roc_pb'] - n['auc_roc_pb']:+.4f}"],
+            ["校准 PBC-AUCROC（红线）", f"{n['auc_roc_pbc']:.4f}", f"{p['auc_roc_pbc']:.4f}", f"{p['auc_roc_pbc'] - n['auc_roc_pbc']:+.4f}"],
         ],
         col_widths_cm=[5.6, 3.2, 3.8, 3.0],
         alignments=[
@@ -381,47 +418,55 @@ def main() -> None:
         ],
     )
 
-    add_figure_block(
+    add_pair_figures(
         doc,
-        FIG_DIR / "图2_模型ROC曲线图.png",
-        "图 2  代码输出的 ROC 曲线图（左：Naive ANN；右：PBL-ANN）",
-        width_cm=15.0,
+        FIG_DIR / "图2a_MATLAB输出_NaiveANN_ROC曲线.png",
+        "(a) Naive ANN 模型 ROC 曲线",
+        FIG_DIR / "图2b_MATLAB输出_PBLANN_ROC曲线.png",
+        "(b) PBL-ANN 模型 ROC 曲线",
+        "图 2  MATLAB 输出的测试集 ROC 曲线对比（绿线为 PB，红线为 PBC）",
+        each_width_cm=7.4,
     )
 
-    add_figure_block(
+    add_single_figure(
         doc,
-        FIG_DIR / "图3_模型测试集精度对比图.png",
+        FIG_DIR / "图3_测试集主要精度指标对比图.png",
         "图 3  Naive ANN 与 PBL-ANN 测试集主要精度指标对比",
-        width_cm=13.5,
+        width_cm=13.4,
     )
 
     add_body_p(
         doc,
-        f"从图 2 和表 1 可以看出，两套模型对易涝点的整体识别能力都较好：未校准的传统 PB-AUC 均约 0.89（Naive 为 {ev_n['auc_roc_pb']:.4f}，PBL 为 {ev_p['auc_roc_pb']:.4f}），曲线贴近左上角；按背景样本修正后的 PBC-AUC 更高，Naive ANN 为 {ev_n['auc_roc_pbc']:.4f}，PBL-ANN 达到 {ev_p['auc_roc_pbc']:.4f}。因为 PBL 校准公式本身是单调递增变换，所以两幅图的绿线走势几乎一致。",
+        f"结合表 1、图 2 和图 3 可以看出：首先，两个模型的整体排序区分能力都很理想，绿线（PB-AUC）分别为 {n['auc_roc_pb']:.4f} 和 {p['auc_roc_pb']:.4f}，曲线大幅向左上角凸起；经背景样本校准后的红线（PBC-AUC）进一步达到 {n['auc_roc_pbc']:.4f} 和 {p['auc_roc_pbc']:.4f}。因为 PBL 校准属于单调递增的概率映射，所以两幅 ROC 曲线的整体形态非常接近。",
     )
     add_body_p(
         doc,
-        f"两个模型最明显的差距体现在默认分类阈值 0.5 上（图 3）。Naive ANN 把包含潜在易涝点的背景样本全部当作无内涝点训练，导致整体预测概率偏低，直接用 0.5 划分时召回率只有 {ev_n['default_threshold']['recall']:.4f}（超过一半的真实内涝点被漏判），F-score 仅 {ev_n['default_threshold']['F']:.4f}。经过 PBL 校准后，0.5 阈值下的召回率提高到 {ev_p['default_threshold']['recall']:.4f}，F-score 提升至 {ev_p['default_threshold']['F']:.4f}（提高了 {ev_p['default_threshold']['F'] - ev_n['default_threshold']['F']:.4f}）；在最优阈值下 F-score 也达到 {ev_p['best_threshold']['F']:.4f}。另外，表 1 中 PBL-ANN 在 0.5 阈值下的校准精确率为 {ev_p['default_threshold']['precision']:.4f}（略大于 1），这是 F3.m 统计估算公式在测试集样本有限且误报很少时常见的轻微越界现象，不影响整体判断。",
+        f"其次，PBL 校准的核心改进体现在默认 0.5 阈值的实际分类效果上（图 3）。在 Naive ANN 中，由于背景点里混有一部分潜在易涝像元却被当作无内涝点训练，模型输出的概率整体偏低：直接以 0.5 作为判定线时，召回率只有 {n['r_default']:.4f}（超过六成的真实内涝点被漏判），F-score 仅 {n['F_default']:.4f}。经 PBL 校准后，在同样的 0.5 阈值下，召回率几乎翻倍至 {p['r_default']:.4f}，精确率为 {p['p_default']:.4f}，F-score 大幅提升至 {p['F_default']:.4f}（净增 +{p['F_default'] - n['F_default']:.4f}），已经非常接近最优阈值下的最高水平（{p['F_best']:.4f}）。注：表 1 中 Naive ANN 在 0.5 阈值下的校准精确率为 {n['p_default']:.4f}（略超 1.0），这是 F3.m 统计估算公式在漏报多、误报极少时的常见边界波动。",
     )
 
     add_heading_2(doc, "3.3 全区预测概率分布图分析")
     add_body_p(
         doc,
-        "图 4 为两套代码运行结束后输出的广州市全区预测概率分布图（class probability），灰度越亮表示该像元发生城市内涝的概率越高，黑色为低概率区域或研究区外范围。",
+        "图 4 为 MATLAB 运行结束后直接输出的两幅广州市全区预测概率分布图（class probability）。图中灰度越亮代表该网格预测的内涝发生概率越高，暗黑色为低概率区域或研究区外范围。",
     )
-    add_figure_block(
+
+    add_pair_figures(
         doc,
-        FIG_DIR / "图4_全区预测概率分布图.png",
-        "图 4  代码输出的全区预测概率分布图（左：Naive ANN；右：PBL-ANN）",
-        width_cm=15.0,
+        FIG_DIR / "图4a_MATLAB输出_NaiveANN_全区预测概率图.png",
+        "(a) Naive ANN 全区预测概率图",
+        FIG_DIR / "图4b_MATLAB输出_PBLANN_全区预测概率图.png",
+        "(b) PBL-ANN 全区预测概率图",
+        "图 4  MATLAB 输出的广州市全区预测内涝概率图（class probability）",
+        each_width_cm=7.1,
+    )
+
+    add_body_p(
+        doc,
+        "从全区空间格局来看，两幅图展示的广州内涝高发区分布一致：高概率亮区主要集中在广州中南部的老城区和中心城区（越秀、荔湾、海珠、天河一带），并沿交通干道和城镇发展廊道向白云南部、黄埔、花都、番禺及增城南部城镇带延伸；北部从化、增城山地丘陵以及白云山等大面积绿地基本呈暗黑色，内涝概率极低。结合城乡规划视角，高概率片区正好对应地势低平、建设强度高、地表不透水硬化比例大且道路管网密集的建成区，遇强降雨时地表径流集中、排水压力大。",
     )
     add_body_p(
         doc,
-        f"两幅概率图反映的广州市空间格局总体一致：高概率亮区主要集中在广州中南部的老城区及中心城区（越秀、荔湾、海珠、天河一带），并沿主要道路与城镇发展轴线向白云南部、黄埔、花都、番禺和增城城镇片区延伸；而北部从化、增城等山地林区以及城区内部大型绿地基本呈暗色，内涝概率很低。结合城乡规划常识来看，高风险区正好对应地势低平、建设密度大、地面硬化比例高且路网密集的建成区，雨水下渗困难、短时强降雨容易形成积水。",
-    )
-    add_body_p(
-        doc,
-        f"对比左右两图能够直观看到 PBL 校准的作用：左图（Naive ANN）整体偏暗，高亮度片区相对有限，全市预测概率 ≥ 0.5 的区域占有效总面积的 {st_n['pct_ge_05']:.2f}%（约 {st_n['area_ge_05_km2']:.2f} km²），对部分高密度建成区的风险估计偏保守；右图（PBL-ANN）经过校准后，中南部中心城区与外围城镇核心区的明亮区域更加清晰连片，预测概率 ≥ 0.5 的区域扩大到 {st_p['pct_ge_05']:.2f}%（约 {st_p['area_ge_05_km2']:.2f} km²），同时北部山区依然保持暗色低风险，风险高低的区分度明显更清楚。",
+        f"对比左右两幅概率图的明暗差异，可以直观验证表 1 的定量结果：左图（Naive ANN）整体偏暗，全市预测概率 ≥ 0.5 的区域仅占有效面积的 {n['pct_ge_05']:.2f}%（约 {n['area_ge_05_km2']:.2f} km²），概率均值仅 {n['prob_mean']:.4f}，对中心城区及近郊建成区的风险估计明显偏保守；右图（PBL-ANN）经校准后，中南部核心建成区与主要道路沿线的明亮片区显著增强且轮廓更清晰，预测概率 ≥ 0.5 的区域扩大到 {p['pct_ge_05']:.2f}%（约 {p['area_ge_05_km2']:.2f} km²），概率均值升至 {p['prob_mean']:.4f}，同时北部山地依然保持低风险暗色，高、低风险空间分异更加清晰。",
     )
 
     # =========================================================================
@@ -430,12 +475,12 @@ def main() -> None:
     add_heading_1(doc, "四、实验小结")
     add_body_p(
         doc,
-        "通过本次实际运行与结果对比，可以清楚看出：利用 14 个地理环境因子和人工神经网络，能够较好地刻画出广州市 30 米分辨率的城市内涝空间分布特征。当只有历史积水点而缺乏可靠无积水样本时，传统 Naive ANN 在默认 0.5 阈值下容易低估高风险范围，而采用 PBL 概率校准后，测试集默认阈值 F-score 从 0.5938 提高到 0.7560，全区高风险区的空间轮廓也更加清晰准确。对于城乡规划而言，这种高分辨率内涝概率图有助于快速识别中心城区低洼硬化片区和重点积水廊道，为后续海绵城市改造和排水防涝布局提供直观参考。",
+        f"本次实验在 MATLAB R2025b 中完整跑通了老师提供的 Naive ANN 与 PBL-ANN 两套广州市城市内涝建模代码。结果显示，利用 14 个地理环境因子与神经网络可以较好地刻画广州市 30 米分辨率的城市内涝易发性空间分布；在仅有历史积水正样本和随机背景样本的条件下，传统 Naive ANN 在默认 0.5 阈值下会明显低估真实风险（召回率仅 {n['r_default']:.4f}、F-score 为 {n['F_default']:.4f}），而 PBL 校准将默认阈值 F-score 提高至 {p['F_default']:.4f}（召回率升至 {p['r_default']:.4f}），并使全区高风险建成区的空间分布更加清晰。这类精细化内涝概率图件对城乡规划识别低洼易涝片区、开展海绵城市改造和排水防涝设施优化具有直观的辅助参考价值。",
     )
 
     out_docx = REPORT_DIR / "地理人工智能建模实验报告_广州市城市内涝易发性建模.docx"
     doc.save(str(out_docx))
-    print(f"已生成精简版 Word 实验报告：{out_docx} ({out_docx.stat().st_size / 1024:.1f} KB)")
+    print(f"已生成基于官方 MATLAB R2025b 原生结果的 Word 实验报告：{out_docx} ({out_docx.stat().st_size / 1024:.1f} KB)")
 
 
 if __name__ == "__main__":
